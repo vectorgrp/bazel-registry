@@ -102,18 +102,6 @@ E.g. in .bazelrc: common:windows --repo_env=BAZEL_SH='<path>'
 
 """.format(get_bash(repository_ctx)) + ret.stdout + ret.stderr)
         fail("Failed to detect DaVinci Configurator Classic version:\n" + ret.stdout + ret.stderr)
-    if not repository_ctx.getenv("DVCFG_SKIP_VERSION_CHECK"):
-        min_version = [6, 5]
-        actual = ret.stdout.strip().lstrip("v").split(".")
-        if len(actual) == 0 or [v for v in actual if not v.isdigit()] or int(actual[0]) != min_version[0]:
-            _fail_incompatible_version(min_version, ret.stdout)
-        i = 0
-        for v in actual:
-            if int(v) < min_version[i]:
-                _fail_incompatible_version(min_version, ret.stdout)
-            i += 1
-            if i == len(min_version):
-                break
     pai_version = { "CFG6_PAI_VERSION": _pai_version(repository_ctx) }
     repository_ctx.template("BUILD.bazel", Label("cfg6_BUILD_template.bzl"), substitutions = { ".exe": ext } | pai_version)
     repository_ctx.template("defs.bzl", Label("cfg6_defs_template.bzl"), substitutions = pai_version)
@@ -125,9 +113,6 @@ def _retry(call, description, retries, done, tolerate_failure = False):
             return
     if not tolerate_failure:
         fail("{} failed:\n{}{}".format(description, ret.stdout, ret.stderr))
-
-def _fail_incompatible_version(required, actual):
-    fail("Incompatible DaVinci Configurator Classic version {}. Current rules_cfg6 require {}. Please update DaVinci Configurator Classic.".format(actual.strip(), ".".join([str(v) for v in required])))
 
 def _cfg6_archive_impl(repository_ctx):
     local_dvcfg6 = repository_ctx.getenv("LOCAL_DVCFG6")

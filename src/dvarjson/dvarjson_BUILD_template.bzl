@@ -1,4 +1,4 @@
-load("//:dvarjson.bzl", "dvarjson_toolchain")
+load("@dvarjson//:dvarjson.bzl", "dvarjson_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 

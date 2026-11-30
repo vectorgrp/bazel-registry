@@ -20,7 +20,9 @@ def _evo1_archive_impl(repository_ctx):
     else:
         folder = absolute_path(repository_ctx, folder)
     repository_ctx.delete("_download_")
-    repository_ctx.file("BUILD.bazel")
+    repository_ctx.file("BUILD.bazel", """load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+package(default_visibility = ["//visibility:public"])
+bzl_library(name = "rules", srcs = ["defs.bzl"])""")
     ext = ".exe" if repository_ctx.os.name.startswith("windows") else ""
     repository_ctx.file("defs.bzl", 'evo1_gui = "{}"'.format(str(folder.get_child("dvcfgui-b", "dvcfgui-b" + ext)).replace("\\", "/")))
 

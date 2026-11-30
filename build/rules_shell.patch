@@ -1,5 +1,8 @@
 --- a/shell/private/BUILD
 +++ b/shell/private/BUILD
-@@ -2,0 +2,2 @@
-+
-+exports_files(["providers.bzl"], visibility = ["//visibility:public"])
+@@ -5,4 +5,5 @@
+     srcs = [
++        "providers.bzl",
+         "sh_binary.bzl",
+         "sh_executable.bzl",
+         "sh_library.bzl",
