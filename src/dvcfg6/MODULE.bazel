@@ -1,8 +1,8 @@
 module(name = "dvcfg6")
 
-bazel_dep(name = "bazel_skylib", version = "1.9.0")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "rules_java", version = "9.6.1")
-bazel_dep(name = "rules_shell", version = "0.7.1")
+bazel_dep(name = "rules_shell", version = "0.10.0")
 
 cfg6_archive = use_repo_rule("//:cfg6.bzl", "cfg6_archive")
 cfg6_archive(
