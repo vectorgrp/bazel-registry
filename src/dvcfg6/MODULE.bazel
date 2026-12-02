@@ -17,7 +17,7 @@ cfg6_archive(
     url = "https://packages.vehub.vector.com/apt/pool/generic/vector-davinci-configurator-classic/6.4.6/vector-davinci-configurator-classic-evo2-cli-6.4.6.deb",
 )
 
-register_toolchains("@cfg6_linux//:toolchain", "@cfg6_windows//:toolchain")
+register_toolchains("//:linux_toolchain", "//:windows_toolchain")
 
 evo1_archive = use_repo_rule("//:evo1.bzl", "evo1_archive")
 evo1_archive(

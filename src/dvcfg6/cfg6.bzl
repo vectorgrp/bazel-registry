@@ -38,7 +38,7 @@ def _cfg6_repo_files(repository_ctx, is_windows_distribution):
     ext = ".exe" if is_windows_distribution else ""
     if is_windows_distribution == _host_is_windows(repository_ctx):
         _initialize_installation(repository_ctx, ext)
-    repository_ctx.template("BUILD.bazel", Label("cfg6_BUILD_template.bzl"), substitutions = { ".exe": ext, "CFG6_EXEC_OS": "windows" if is_windows_distribution else "linux" })
+    repository_ctx.template("BUILD.bazel", Label("cfg6_BUILD_template.bzl"), substitutions = { ".exe": ext })
 
 def _initialize_installation(repository_ctx, ext):
     java = "_/java-win/bin/java.exe" if ext else "_/java-linux/bin/java"
@@ -79,17 +79,23 @@ def _retry(call, description, retries, done, tolerate_failure = False):
         fail("{} failed:\n{}{}".format(description, ret.stdout, ret.stderr))
 
 def _cfg6_archive_impl(repository_ctx):
-    local_dvcfg6 = repository_ctx.getenv("LOCAL_DVCFG6")
-    if local_dvcfg6:
-        _local_cfg6_at_path(repository_ctx, local_dvcfg6)
-        return
+    is_windows_distribution = repository_ctx.attr.url.endswith(".nupkg")
+    path_or_urls = repository_ctx.getenv("LOCAL_DVCFG6", "").split("|")
+    url = repository_ctx.attr.url
+    if len(path_or_urls) == 1:
+        if path_or_urls[0] and is_windows_distribution == _host_is_windows(repository_ctx):
+            _local_cfg6_at_path(repository_ctx, path_or_urls[0])
+            return
+    elif is_windows_distribution:
+        url = path_or_urls[0] if path_or_urls[0].endswith(".nupkg") else path_or_urls[1]
+    else:
+        url = path_or_urls[0] if path_or_urls[0].endswith(".deb") else path_or_urls[1]
     repository_ctx.download_and_extract(
-        url = repository_ctx.attr.url,
-        sha256 = repository_ctx.attr.sha256,
-        auth = { repository_ctx.attr.url: repository_ctx.attr.auth_patterns } if repository_ctx.attr.auth_patterns else {},
+        url = url,
+        sha256 = repository_ctx.attr.sha256 if url == repository_ctx.attr.url else "",
+        auth = { url: repository_ctx.attr.auth_patterns } if repository_ctx.attr.auth_patterns else {},
         output = "_download_"
     )
-    is_windows_distribution = repository_ctx.attr.url.endswith(".nupkg")
     if is_windows_distribution:
         repository_ctx.extract(
             archive = "_download_/tools/archive.zip",

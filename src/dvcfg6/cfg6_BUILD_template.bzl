@@ -5,7 +5,6 @@ load("@dvcfg6//:cfg6.bzl", "cfg6_toolchain")
 package(default_visibility = ["//visibility:public"])
 
 cfg6_toolchain(name = "cfg6", cli = "_/dvcfg.exe", xpro = "_/ecuxpro/ecuxpro.exe", core = "_/dvcfgcore/dvcfgcore.exe", cfg6_files = glob(["_/**"]), settings_patcher = ":settings_patcher", differ = ":differ")
-toolchain(name ="toolchain", toolchain = ":cfg6", toolchain_type = "@dvcfg6//:toolchain_type", exec_compatible_with = ["@platforms//os:CFG6_EXEC_OS"])
 
 java_import(
     name = "eac_annotation_processor_deps",

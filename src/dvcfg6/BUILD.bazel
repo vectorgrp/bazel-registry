@@ -3,6 +3,8 @@ package(default_visibility = ["//visibility:public"])
 filegroup(name = "srcs", srcs = glob(include = ["**"], exclude = ["BUILD.bazel"]))
 exports_files(["SettingsPatcher.java", "Differ.java"])
 toolchain_type(name = "toolchain_type")
+toolchain(name ="linux_toolchain", toolchain = "@cfg6_linux//:cfg6", toolchain_type = ":toolchain_type", exec_compatible_with = ["@platforms//os:linux"])
+toolchain(name ="windows_toolchain", toolchain = "@cfg6_windows//:cfg6", toolchain_type = ":toolchain_type", exec_compatible_with = ["@platforms//os:windows"])
 bzl_library(name = "rules", srcs = ["cfg6.bzl", "defs.bzl", "evo1.bzl"], deps = ["@dvcfg6_bridge_gui//:rules"])
 alias(
     name = "eac_annotation_processor",
