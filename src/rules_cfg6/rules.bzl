@@ -289,7 +289,7 @@ def _generate_foundation_layer_impl(name, visibility, tags, **kwargs):
     )
 
 generate_foundation_layer = macro(
-    doc = "Rule for generating the foundation layer API sources.",
+    doc = "Macro for generating the foundation layer API sources.",
     inherit_attrs = generate_foundation_layer_script,
     implementation = _generate_foundation_layer_impl
 )
