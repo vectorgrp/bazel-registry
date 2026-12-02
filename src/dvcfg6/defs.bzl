@@ -15,6 +15,10 @@ or different download URLs can be configured:
 ```
 common --repo_env=LOCAL_DVCFG6=<deb_url>|<nupkg_url>
 ```
+
+When specifying alternative download URLs for `.deb`s please ensure that the URL ends with the original `.deb`'s file name
+(e.g. `vector-davinci-configurator-classic-evo2-cli-eac.deb`) as this name gives a hint on the location of the tool
+inside the archive.
 """
 load("@dvcfg6_bridge_gui//:defs.bzl", _evo1_gui = "evo1_gui")
 

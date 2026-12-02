@@ -102,7 +102,7 @@ def _cfg6_archive_impl(repository_ctx):
             output = "_"
         )
     else:
-        prefix = repository_ctx.attr.url
+        prefix = url
         prefix = prefix[prefix.rindex("/") + len("vector-davinci-configurator-classic") + 1:-4].replace("-", "/")
         repository_ctx.extract(
             archive = "_download_/data.tar.zst",
