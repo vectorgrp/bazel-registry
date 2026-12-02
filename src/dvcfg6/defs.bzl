@@ -1,6 +1,20 @@
 """
 Bazel module for using a newer version of [DaVinci Configurator Classic Version 6](https://help.vector.com/davinci-configurator-classic/en/latest/user-manual/index.html)
 than the minimum required version declared by `rules_cfg6`.
+
+DaVinci Configurator Classic Version 6 `.nupkg` or `.deb` archive is downloaded depending on the execution platform.
+
+Via the repo-scope environment variable `LOCAL_DVCFG6` a locally installed DaVinci Configurator Classic Version 6 can be used:
+
+```
+common --repo_env=LOCAL_DVCFG6=<install_folder>
+```
+
+or different download URLs can be configured:
+
+```
+common --repo_env=LOCAL_DVCFG6=<deb_url>|<nupkg_url>
+```
 """
 load("@dvcfg6_bridge_gui//:defs.bzl", _evo1_gui = "evo1_gui")
 
