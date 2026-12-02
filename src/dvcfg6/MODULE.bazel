@@ -1,19 +1,23 @@
 module(name = "dvcfg6")
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "rules_java", version = "9.6.1")
 bazel_dep(name = "rules_shell", version = "0.10.0")
 
 cfg6_archive = use_repo_rule("//:cfg6.bzl", "cfg6_archive")
 cfg6_archive(
-    name = "cfg6",
-    nupkg_sha256 = "9f1f94054db7cd1d8fff5788c82e5dd4a1445e5d5b8bbaefe72aafd9eda55e96",
-    nupkg_url = "https://packages.vehub.vector.com/nuget/flatcontainer/vector-davinci-configurator-classic-evo2-cli/6.4.6/vector-davinci-configurator-classic-evo2-cli.6.4.6.nupkg",
+    name = "cfg6_windows",
+    sha256 = "9f1f94054db7cd1d8fff5788c82e5dd4a1445e5d5b8bbaefe72aafd9eda55e96",
+    url = "https://packages.vehub.vector.com/nuget/flatcontainer/vector-davinci-configurator-classic-evo2-cli/6.4.6/vector-davinci-configurator-classic-evo2-cli.6.4.6.nupkg",
+)
+cfg6_archive(
+    name = "cfg6_linux",
     sha256 = "9d3dd8781382424af0f54db12b5f5893a6ae0848a6e676bfaf40f37425c83eb5",
     url = "https://packages.vehub.vector.com/apt/pool/generic/vector-davinci-configurator-classic/6.4.6/vector-davinci-configurator-classic-evo2-cli-6.4.6.deb",
 )
 
-register_toolchains("@cfg6//:toolchain")
+register_toolchains("@cfg6_linux//:toolchain", "@cfg6_windows//:toolchain")
 
 evo1_archive = use_repo_rule("//:evo1.bzl", "evo1_archive")
 evo1_archive(

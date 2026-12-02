@@ -1,14 +1,11 @@
-load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@rules_java//java:defs.bzl", "java_import", "java_plugin", "java_library", "java_binary")
 load("@rules_java//java:java_single_jar.bzl", "java_single_jar")
 load("@dvcfg6//:cfg6.bzl", "cfg6_toolchain")
 
 package(default_visibility = ["//visibility:public"])
 
-bzl_library(name = "rules", srcs = ["defs.bzl"])
-
 cfg6_toolchain(name = "cfg6", cli = "_/dvcfg.exe", xpro = "_/ecuxpro/ecuxpro.exe", core = "_/dvcfgcore/dvcfgcore.exe", cfg6_files = glob(["_/**"]), settings_patcher = ":settings_patcher", differ = ":differ")
-toolchain(name ="toolchain", toolchain = ":cfg6", toolchain_type = "@dvcfg6//:toolchain_type")
+toolchain(name ="toolchain", toolchain = ":cfg6", toolchain_type = "@dvcfg6//:toolchain_type", exec_compatible_with = ["@platforms//os:CFG6_EXEC_OS"])
 
 java_import(
     name = "eac_annotation_processor_deps",
@@ -67,8 +64,8 @@ java_single_jar(
     name = "differ",
     deps = [":differ_lib"],
     deploy_manifest_lines = [
-        "DvCfg-AutomationInterfaceJars-Compile-Version: CFG6_PAI_VERSION",
+        "DvCfg-AutomationInterfaceJars-Compile-Version: 3.0.0",
         "Automation-Classes: Differ",
         "DvCfg-AutomationInterface-AllowBetaApiUsage: false"
-    ],
+    ]
 )

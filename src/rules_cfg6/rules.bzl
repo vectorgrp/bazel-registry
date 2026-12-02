@@ -3,7 +3,6 @@ load("@rules_java//java:defs.bzl", "java_library")
 load("@rules_java//java:java_single_jar.bzl", "java_single_jar")
 load("@rules_java//java/common/rules:java_library.bzl", "JAVA_LIBRARY_ATTRS")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
-load("@dvcfg6//:defs.bzl", "pai_version")
 
 def encode_eac_arg(arg):
     """JSON-encoding for EaC command line arguments.
@@ -137,7 +136,7 @@ def _script_jar_impl(name, script_classes, allow_beta, tags, visibility, **kwarg
         name = name,
         deps = [lib_name],
         deploy_manifest_lines = [
-            "DvCfg-AutomationInterfaceJars-Compile-Version: " + pai_version,
+            "DvCfg-AutomationInterfaceJars-Compile-Version: 3.0.0",
             "Automation-Classes: " + ",".join(script_classes),
             "DvCfg-AutomationInterface-AllowBetaApiUsage: " + ("true" if allow_beta else "false")
         ],
