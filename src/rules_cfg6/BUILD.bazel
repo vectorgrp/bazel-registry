@@ -1,7 +1,24 @@
-load(":rules.bzl", "env_flag")
-
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
+load("rules.bzl", "env_flag")
 package(default_visibility = ["//visibility:public"])
 filegroup(name = "srcs", srcs = glob(include = ["**"], exclude = ["BUILD.bazel"]))
-exports_files(["ArxmlPatcher.java", "empty.arxml", "EvsExtractor.java", "SettingsPatcher.java", "Differ.java"])
-toolchain_type(name = "toolchain_type")
+exports_files(["ArxmlPatcher.java", "empty.arxml", "EvsExtractor.java"])
+bzl_library(
+    name = "rules",
+    srcs = ["defs.bzl", "kt_jar_library.bzl", "rules.bzl"],
+    deps = [
+        "@rules_java//java:rules",
+        "@rules_java//java/private:proto_support",
+        "@rules_java//java:java_single_jar",
+        "@rules_kotlin//kotlin/internal:internal",
+        "@rules_shell//shell:rules_bzl",
+        "@dvcfg6//:rules"
+    ]
+)
 env_flag(name = "env", build_setting_default = [])
+alias(name = "pai", actual = "@dvcfg6//:pai")
+alias(name = "pai_neverlink", actual = "@dvcfg6//:pai_neverlink")
+alias(name = "pai_testonly", actual = "@dvcfg6//:pai_testonly")
+alias(name = "pai_beta", actual = "@dvcfg6//:pai_beta")
+alias(name = "pai_beta_neverlink", actual = "@dvcfg6//:pai_beta_neverlink")
+alias(name = "pai_beta_testonly", actual = "@dvcfg6//:pai_beta_testonly")

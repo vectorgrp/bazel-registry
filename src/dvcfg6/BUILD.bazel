@@ -1,8 +1,57 @@
+load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 package(default_visibility = ["//visibility:public"])
 filegroup(name = "srcs", srcs = glob(include = ["**"], exclude = ["BUILD.bazel"]))
-alias(name = "pai", actual = "@cfg6//:pai")
-alias(name = "pai_neverlink", actual = "@cfg6//:pai_neverlink")
-alias(name = "pai_testonly", actual = "@cfg6//:pai_testonly")
-alias(name = "pai_beta", actual = "@cfg6//:pai_beta")
-alias(name = "pai_beta_neverlink", actual = "@cfg6//:pai_beta_neverlink")
-alias(name = "pai_beta_testonly", actual = "@cfg6//:pai_beta_testonly")
+exports_files(["SettingsPatcher.java", "Differ.java"])
+toolchain_type(name = "toolchain_type")
+toolchain(name ="linux_toolchain", toolchain = "@cfg6_linux//:cfg6", toolchain_type = ":toolchain_type", exec_compatible_with = ["@platforms//os:linux"])
+toolchain(name ="windows_toolchain", toolchain = "@cfg6_windows//:cfg6", toolchain_type = ":toolchain_type", exec_compatible_with = ["@platforms//os:windows"])
+bzl_library(name = "rules", srcs = ["cfg6.bzl", "defs.bzl", "evo1.bzl"], deps = ["@dvcfg6_bridge_gui//:rules"])
+alias(
+    name = "eac_annotation_processor",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:eac_annotation_processor",
+        "@platforms//os:windows": "@cfg6_windows//:eac_annotation_processor",
+    })
+)
+alias(
+    name = "pai",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai",
+        "@platforms//os:windows": "@cfg6_windows//:pai",
+    })
+)
+alias(
+    name = "pai_neverlink",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai_neverlink",
+        "@platforms//os:windows": "@cfg6_windows//:pai_neverlink",
+    })
+)
+alias(
+    name = "pai_testonly",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai_testonly",
+        "@platforms//os:windows": "@cfg6_windows//:pai_testonly",
+    })
+)
+alias(
+    name = "pai_beta",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai_beta",
+        "@platforms//os:windows": "@cfg6_windows//:pai_beta",
+    })
+)
+alias(
+    name = "pai_beta_neverlink",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai_beta_neverlink",
+        "@platforms//os:windows": "@cfg6_windows//:pai_beta_neverlink",
+    })
+)
+alias(
+    name = "pai_beta_testonly",
+    actual = select({
+        "@platforms//os:linux": "@cfg6_linux//:pai_beta_testonly",
+        "@platforms//os:windows": "@cfg6_windows//:pai_beta_testonly",
+    })
+)
