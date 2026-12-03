@@ -272,10 +272,22 @@ generate_foundation_layer_script = rule(
     toolchains = [":toolchain_type"]
 )
 
-def _generate_foundation_layer_impl(name, visibility, tags, **kwargs):
+def _includelist_template_impl(ctx):
+    out = ctx.actions.declare_file(ctx.label.name.removesuffix("_template") + ".txt")
+    dict = { "core": ctx.toolchains[":toolchain_type"].cfg6.core, _bsw_pkg: ctx.attr.bsw_pkg, "out": out.path }
+    return [_run_shell(ctx, out, "{core} -application com.vector.cfg.bswmdmgen.app.flApplication generate-includelist-template {-b} -o '{out}'", dict, _exclusive_label(ctx))]
+
+includelist_template = rule(
+    attrs = _BSW_PKG_ATTR | _ENV_FLAG_ATTR,
+    implementation = _includelist_template_impl,
+    toolchains = [":toolchain_type"]
+)
+
+def _generate_foundation_layer_impl(name, visibility, tags, bsw_pkg, **kwargs):
     script_name = name + "_script"
     generate_foundation_layer_script(
         name = script_name,
+        bsw_pkg = bsw_pkg,
         visibility = ["//visibility:private"],
         tags = ["no-ide"],
         **kwargs
@@ -287,9 +299,19 @@ def _generate_foundation_layer_impl(name, visibility, tags, **kwargs):
         visibility = visibility,
         tags = tags
     )
+    includelist_template(
+        name = name + "_includelist_template",
+        bsw_pkg = bsw_pkg,
+        visibility = visibility,
+        tags = tags
+    )
 
 generate_foundation_layer = macro(
-    doc = "Rule for generating the foundation layer API sources.",
+    doc = """Macro for generating the foundation layer API sources via `bazel run //:<name>`.
+
+To generate only some modules of the BSW package, build the includelist template via `bazel build //:<name>_includelist_template`.
+It lists the definition-references of all modules of the BSW package and is written to `bazel-bin/<package>/<name>_includelist.txt`.
+Copy it into the workspace, remove the modules not needed (or comment them out with `#`) and pass the copy as `filter`.""",
     inherit_attrs = generate_foundation_layer_script,
     implementation = _generate_foundation_layer_impl
 )
