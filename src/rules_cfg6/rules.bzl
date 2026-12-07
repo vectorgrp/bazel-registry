@@ -72,13 +72,13 @@ def _export_env(ctx):
     ])
     return ("\n" + exports + "\n") if exports else ""
 
-def _script(ctx, name, cmd, build, dict):
-    script = ctx.actions.declare_file(name)
+def _script(ctx, cmd, build, dict):
+    script = ctx.actions.declare_file(ctx.label.name + ".sh")
     ctx.actions.write(script, 'set -euo pipefail\n' + cmd.format(**_format_dict(ctx, dict, build)), is_executable = True)
     return script
 
-def _run_shell(ctx, out, script_content, dict, env, script_name = None, additional_tools = None):
-    script = _script(ctx, script_name or ctx.label.name + ".sh", script_content, True, dict)
+def _run_shell(ctx, out, script_content, dict, env, additional_tools = None):
+    script = _script(ctx, script_content, True, dict)
     tools = additional_tools
     if tools:
         tools.append(script)
@@ -92,7 +92,7 @@ def _run_shell(ctx, out, script_content, dict, env, script_name = None, addition
 def _generate_foundation_layer_script_impl(ctx):
     includelist, substitution = (' {--includelist}', { "--includelist": ctx.attr.filter }) if ctx.attr.filter else ("", {})
     dict = { "core": _cfg6(ctx).core, _bsw_pkg: ctx.attr.bsw_pkg, "-o": ctx.attr.output } | substitution
-    script = _script(ctx, ctx.label.name + ".sh", _export_env(ctx) + '{core} -application com.vector.cfg.bswmdmgen.app.flApplication {-b} --force {-o}' + includelist, False, dict)
+    script = _script(ctx, _export_env(ctx) + '{core} -application com.vector.cfg.bswmdmgen.app.flApplication {-b} --force {-o}' + includelist, False, dict)
     return [DefaultInfo(executable = script, runfiles = _runfiles(ctx, dict))]
 
 generate_foundation_layer_script = rule(
@@ -390,7 +390,7 @@ script_task = rule(
 
 def _create_project_script_impl(ctx):
     dict = { "dvcfg": _cfg6(ctx).cli, _bsw_pkg: ctx.attr.bsw_pkg, "name": ctx.attr.dvjson_name, "folder": ctx.label.package }
-    script = _script(ctx, ctx.label.name + ".sh", _export_env(ctx) + '{dvcfg} project create {-b} --project-name {name} -o "$BUILD_WORKSPACE_DIRECTORY/{folder}"', False, dict)
+    script = _script(ctx, _export_env(ctx) + '{dvcfg} project create {-b} --project-name {name} -o "$BUILD_WORKSPACE_DIRECTORY/{folder}"', False, dict)
     return [DefaultInfo(executable = script, runfiles = _runfiles(ctx, dict))]
 
 create_project_script = rule(
@@ -437,7 +437,7 @@ _DBG_SCRIPT_NAME_POSTFIX = "_dbg_script"
 def _app_design_dbg_script_impl(ctx):
     args_dict, args = _task_args(ctx)
     dict = args_dict | { "xpro": _cfg6(ctx).xpro, "input| -e ": ctx.attr.srcs, "-l": ctx.attr.tasks, "task": ctx.attr.task_name, "pkg": ctx.label.package, "name": ctx.label.name[:-len(_DBG_SCRIPT_NAME_POSTFIX)] }
-    script = _script(ctx, ctx.label.name + ".sh", _export_env(ctx) + "{xpro} run-script -i {input} {-l} -t '{task}'" + args + ' "$BUILD_WORKSPACE_DIRECTORY/{pkg}/{name}.arxml"', False, dict)
+    script = _script(ctx, _export_env(ctx) + "{xpro} run-script -i {input} {-l} -t '{task}'" + args + ' "$BUILD_WORKSPACE_DIRECTORY/{pkg}/{name}.arxml"', False, dict)
     return [DefaultInfo(executable = script, runfiles = _runfiles(ctx, dict))]
 
 _APP_DESIGN_ATTRS = dict(
@@ -613,7 +613,7 @@ def _from_scratch_impl(ctx):
         cmd += "\n'{patcher}' '{project_dir}/{name}.dvjson' {settings}"
         dict = dict | { "patcher": cfg6.settings_patcher.executable.path, "settings": ctx.attr.settings }
         patcher_tool = [cfg6.settings_patcher]
-    return [_run_shell(ctx, out, cmd + _TAR, dict, _exclusive_label(ctx), ctx.label.name + "/script.sh", patcher_tool), DvProjectProvider(dvjson = name + ".dvjson", bsw_pkg = ctx.attr.bsw_pkg)]
+    return [_run_shell(ctx, out, cmd + _TAR, dict, _exclusive_label(ctx), patcher_tool), DvProjectProvider(dvjson = name + ".dvjson", bsw_pkg = ctx.attr.bsw_pkg)]
 
 from_scratch = rule(
     doc = "Create a new DaVinci Configurator Classic Version 6 project.",
@@ -675,7 +675,7 @@ def _hybrid_impl(ctx):
         hybrid = dvjson_file.dirname,
         copy_hybrid = "tar " + _COMMON_TAR_OPTS + exclude + " -hcf - -C '" + dvjson_file.dirname + "' . | tar --force-local -xf - -C '{project_dir}'"
     )
-    return [_run_shell(ctx, out, _PREPARE_FOLDER + p.copy_hybrid + _TAR, { "_parent_dir_": out.dirname, "project_dir": out.dirname + "/_", "_": ctx.attr.srcs }, None, ctx.label.name + "/script.sh"), p]
+    return [_run_shell(ctx, out, _PREPARE_FOLDER + p.copy_hybrid + _TAR, { "_parent_dir_": out.dirname, "project_dir": out.dirname + "/_", "_": ctx.attr.srcs }, None), p]
 
 hybrid = rule(
     doc = "Use an existing DaVinci Configurator Classic Version 6 project.",
@@ -819,7 +819,7 @@ def _internal_apply_command_impl(ctx):
     cmd, differ_used = _join_dvcfg_cmds(p, dvcfg_commands, dict)
     if differ_used:
         dict = dict | { "rules_cfg6_differ": _cfg6(ctx).differ }
-    return [_run_shell(ctx, out, _PREPARE_FOLDER + _UNTAR + hybrid + cmd + _STOP + _TAR, dict, ctx.attr.env, ctx.label.name + "/script.sh"), p]
+    return [_run_shell(ctx, out, _PREPARE_FOLDER + _UNTAR + hybrid + cmd + _STOP + _TAR, dict, ctx.attr.env), p]
 
 _ENV_ATTR = { "env": attr.string_dict(doc = """Optional environment variables for this command.
 
@@ -922,7 +922,7 @@ def _run_command_script_impl(ctx):
     cmd = 'export DVCFG_BUILD_SYSTEM_PATH="$BUILD_WORKSPACE_DIRECTORY/{}"\n'.format(ctx.label.package) + cmd
     if p:
         cmd = _PREPARE_FOLDER + _UNTAR + cmd
-    script = _script(ctx, ctx.label.name + "/script.sh", _export_env(ctx) + cmd, False, dict)
+    script = _script(ctx, _export_env(ctx) + cmd, False, dict)
     return [DefaultInfo(executable = script, runfiles = runfiles)]
 
 run_command_script = rule(
@@ -1000,7 +1000,7 @@ project_folder = rule(
 
 def _list_project_files_script_impl(ctx):
     dict = { "project": ctx.attr.project }
-    script = _script(ctx, ctx.label.name + ".sh", "tar --force-local -tzf {project} | sed -e '/\\/$/d' -e 's|^\\./||'", False, dict)
+    script = _script(ctx, "tar --force-local -tzf {project} | sed -e '/\\/$/d' -e 's|^\\./||'", False, dict)
     return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files = _input_files(dict)))]
 
 list_project_files_script = rule(
@@ -1055,7 +1055,7 @@ def _copy_files_script_impl(ctx):
         i += 1
         dict.update([(source, target)])
         cmd += '\n_copy {{{}}} {}'.format(source, ("'{}'" if _is_absolute(dst) else '"$BUILD_WORKSPACE_DIRECTORY/{}"').format(dst))
-    script = _script(ctx, ctx.label.name + ".sh", cmd, False, dict)
+    script = _script(ctx, cmd, False, dict)
     return [DefaultInfo(executable = script, runfiles = ctx.runfiles(files = _input_files(dict)))]
 
 copy_files_script = rule(
