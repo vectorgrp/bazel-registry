@@ -106,13 +106,13 @@ generate_foundation_layer_script = rule(
 
 def _includelist_template_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name.removesuffix("_template") + ".txt")
-    dict = { "core": ctx.toolchains[":toolchain_type"].cfg6.core, _bsw_pkg: ctx.attr.bsw_pkg, "out": out.path }
+    dict = { "core": _cfg6(ctx).core, _bsw_pkg: ctx.attr.bsw_pkg, "out": out.path }
     return [_run_shell(ctx, out, "{core} -application com.vector.cfg.bswmdmgen.app.flApplication generate-includelist-template {-b} -o '{out}'", dict, _exclusive_label(ctx))]
 
 includelist_template = rule(
     attrs = _BSW_PKG_ATTR | _ENV_FLAG_ATTR,
     implementation = _includelist_template_impl,
-    toolchains = [":toolchain_type"]
+    toolchains = _CFG6_TOOLCHAIN
 )
 
 def _generate_foundation_layer_impl(name, visibility, tags, bsw_pkg, **kwargs):
