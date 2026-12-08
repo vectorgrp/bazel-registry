@@ -760,9 +760,10 @@ def _fixup_eac_arg(c, is_hybrid, dict):
             return c[:i + 2] + arg
     return c
 
-def _join_dvcfg_cmds(p, commands, dict):
+def _join_dvcfg_cmds(p, commands, dict, is_hybrid_run):
     result = ""
     differ_used = False
+    theirs_parent = "$(pwd -W 2>/dev/null || pwd)/{_parent_dir_}" if is_hybrid_run else ".."
     for cmd_index, cmd in enumerate(commands):
         diff_cmds = cmd.split("{diff}")
         dvcfg_prefix = "" if cmd_index == 0 else "{dvcfg}"
@@ -785,7 +786,7 @@ def _join_dvcfg_cmds(p, commands, dict):
                     fail("Expected " + theirs + " (used as theirs for the diff command) to be present in the rule's inputs.")
                 dvcfg_cmd = dvcfg_cmd + "mkdir -p '{_parent_dir_}/___'\n"\
                     + _UNTAR.replace("_upstream_", theirs).replace("{project_dir}", "{_parent_dir_}/___")\
-                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a '\"-t=../___/" + dict.get(theirs)[DvProjectProvider].dvjson + jsonl + "\"'\nrm -rf '{_parent_dir_}/___'"\
+                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a \"\\\"-t=" + theirs_parent + "/___/" + dict.get(theirs)[DvProjectProvider].dvjson + jsonl + "\\\"\"\nrm -rf '{_parent_dir_}/___'"\
                     + rest
             elif diff_with_predecessor:
                 fail("Supporting one diff per CLI call, only.")
@@ -794,7 +795,7 @@ def _join_dvcfg_cmds(p, commands, dict):
                 dvcfg_cmd = "mkdir -p '{_parent_dir_}/__'\n"\
                     + "cp -r '{project_dir}/.' '{_parent_dir_}/__/' || true\n"\
                     + dvcfg_prefix + dvcfg_cmd\
-                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a '\"-t=../__/" + p.dvjson + jsonl + "\"'\nrm -rf '{_parent_dir_}/__'"\
+                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a \"\\\"-t=" + theirs_parent + "/__/" + p.dvjson + jsonl + "\\\"\"\nrm -rf '{_parent_dir_}/__'"\
                     + rest
         result = result + ("" if diff_with_predecessor else dvcfg_prefix) + dvcfg_cmd
     return result, differ_used
@@ -816,7 +817,7 @@ def _internal_apply_command_impl(ctx):
     is_hybrid = hasattr(p, "hybrid")
     dvcfg_commands = [_fixup_eac_arg(c, is_hybrid, dict) for c in ctx.attr.command.split("{dvcfg}")]
     hybrid = (p.copy_hybrid + "\n") if (is_hybrid and [c for c in dvcfg_commands if _is_cmd(c, "project", "update")]) else ""
-    cmd, differ_used = _join_dvcfg_cmds(p, dvcfg_commands, dict)
+    cmd, differ_used = _join_dvcfg_cmds(p, dvcfg_commands, dict, True)
     if differ_used:
         dict = dict | { "rules_cfg6_differ": _cfg6(ctx).differ }
     return [_run_shell(ctx, out, _PREPARE_FOLDER + _UNTAR + hybrid + cmd + _STOP + _TAR, dict, ctx.attr.env), p]
@@ -912,7 +913,7 @@ def _run_command_script_impl(ctx):
             cmd = 'cp -r "{project_dir}/." "{hybrid_dir}"\n' + cmd.replace("{project_dir}", "{hybrid_dir}")
         dict = dict | { "_upstream_": ctx.attr.project, _bsw_pkg: p.bsw_pkg, "-p": '-p "{}"'.format(dvjson) }
     dict = _check_keys(dict, ctx.attr.inputs)
-    cmd, differ_used = _join_dvcfg_cmds(p, [_fixup_eac_arg(c, is_hybrid, dict) for c in cmd.split("{dvcfg}")], dict)
+    cmd, differ_used = _join_dvcfg_cmds(p, [_fixup_eac_arg(c, is_hybrid, dict) for c in cmd.split("{dvcfg}")], dict, is_hybrid)
     if differ_used:
         differ = _cfg6(ctx).differ
         dict = dict | { "rules_cfg6_differ": differ }
