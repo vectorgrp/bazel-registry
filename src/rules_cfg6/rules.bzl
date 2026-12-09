@@ -190,7 +190,7 @@ def _system_extract_impl(ctx):
 system_extract = rule(
     doc = "Rule for extracting a given ECU from a system description.",
     attrs = _ENV_FLAG_ATTR | {
-        "src": attr.label(doc = "The system description .arxml files from which to extract the given ECU.", allow_files = [".arxml"], mandatory = True),
+        "srcs": attr.label_list(doc = "The system description .arxml files from which to extract the given ECU.", allow_files = [".arxml"], allow_empty = False),
         "ecu": attr.string(doc = "The ECU to extract from the given system description (defaults to rule name).")
     },
     implementation = _system_extract_impl,
@@ -206,7 +206,7 @@ def _merged_extract_impl(ctx):
 merged_extract = rule(
     doc = "Rule for merging multiple .arxml files into an ECU extract.",
     attrs = _ENV_FLAG_ATTR | {
-        "src": attr.label(doc = "The .arxml files to merge into one ECU extract.", allow_files = [".arxml"], mandatory = True),
+        "srcs": attr.label_list(doc = "The .arxml files to merge into one ECU extract.", allow_files = [".arxml"], allow_empty = False),
     },
     implementation = _merged_extract_impl,
     toolchains = _CFG6_TOOLCHAIN
@@ -760,6 +760,9 @@ def _fixup_eac_arg(c, is_hybrid, dict):
             return c[:i + 2] + arg
     return c
 
+def _diff_cmd(theirs, jsonl):
+    return '{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a "\\"-t=' + theirs + '\\" \\"-o=' + jsonl + '\\""\n'
+
 def _join_dvcfg_cmds(p, commands, dict, is_hybrid_run):
     result = ""
     differ_used = False
@@ -786,7 +789,7 @@ def _join_dvcfg_cmds(p, commands, dict, is_hybrid_run):
                     fail("Expected " + theirs + " (used as theirs for the diff command) to be present in the rule's inputs.")
                 dvcfg_cmd = dvcfg_cmd + "mkdir -p '{_parent_dir_}/___'\n"\
                     + _UNTAR.replace("_upstream_", theirs).replace("{project_dir}", "{_parent_dir_}/___")\
-                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a \"\\\"-t=" + theirs_parent + "/___/" + dict.get(theirs)[DvProjectProvider].dvjson + jsonl + "\\\"\"\nrm -rf '{_parent_dir_}/___'"\
+                    + _diff_cmd(theirs_parent + "/___/" + dict.get(theirs)[DvProjectProvider].dvjson, jsonl) + "rm -rf '{_parent_dir_}/___'"\
                     + rest
             elif diff_with_predecessor:
                 fail("Supporting one diff per CLI call, only.")
@@ -795,7 +798,7 @@ def _join_dvcfg_cmds(p, commands, dict, is_hybrid_run):
                 dvcfg_cmd = "mkdir -p '{_parent_dir_}/__'\n"\
                     + "cp -r '{project_dir}/.' '{_parent_dir_}/__/' || true\n"\
                     + dvcfg_prefix + dvcfg_cmd\
-                    + "{dvcfg} automation run {-b} {-p} --no-save -l {rules_cfg6_differ} -t diff -a diff -a \"\\\"-t=" + theirs_parent + "/__/" + p.dvjson + jsonl + "\\\"\"\nrm -rf '{_parent_dir_}/__'"\
+                    + _diff_cmd(theirs_parent + "/__/" + p.dvjson, jsonl) + "rm -rf '{_parent_dir_}/__'"\
                     + rest
         result = result + ("" if diff_with_predecessor else dvcfg_prefix) + dvcfg_cmd
     return result, differ_used
