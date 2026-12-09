@@ -61,7 +61,7 @@ bazep_dep(name = "{name}", version = "{version}")
 ```""".format(header = _STARDOC_HEADER, name = name, version = version)
         }
     )
-    module_bazel_label = Label("//src/{}:MODULE.bazel".format(name))
+    module_bazel_label = Label("@{}//:MODULE.bazel".format(name))
     module_bazel_name = name + "_module_bazel"
     expand_template(
         name = module_bazel_name,
@@ -121,7 +121,14 @@ def _build_all_modules_script_impl(ctx):
     ctx.actions.write(
         output = out,
         is_executable = True,
-        content = "".join(['source "{}"\n'.format(_expand_target(ctx, s)) for s in ctx.attr.scripts])
+        content = """set -eo pipefail
+cd "$BUILD_WORKSPACE_DIRECTORY"
+bazel mod graph --depth=2 | sed -e 's/[[:space:]]*$//' -e '/^$/d' > build/dependencies.txt
+if ! git diff --exit-code -- build/dependencies.txt; then
+    echo "ERROR: The module graph changed. Review build/dependencies.txt and commit it, then run again." >&2
+    exit 1
+fi
+""" + "".join(['source "{}"\n'.format(_expand_target(ctx, s)) for s in ctx.attr.scripts])
     )
     return [DefaultInfo(
         executable = out,
@@ -137,7 +144,7 @@ def build_all_modules(name):
     script_name = name + "_script"
     build_all_modules_script(
         name = script_name,
-        scripts = [":{}_build_module".format(p.removeprefix("src/")) for p in native.subpackages(include = ["src/*"])],
+        scripts = [k for k, v in native.existing_rules().items() if v["kind"] == "build_module_script"],
         tags = ["no-ide"]
     )
     sh_binary(
