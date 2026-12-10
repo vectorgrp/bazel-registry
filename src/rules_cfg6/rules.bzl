@@ -184,7 +184,7 @@ _LIST_TYPE = type([])
 
 def _system_extract_impl(ctx):
     out = ctx.actions.declare_file(ctx.label.name + ".arxml")
-    dict = { "xpro": _cfg6(ctx).xpro, "-i": ctx.attr.src, "ecu": ctx.attr.ecu or ctx.label.name, "out": out.path }
+    dict = { "xpro": _cfg6(ctx).xpro, "-i": ctx.attr.srcs, "ecu": ctx.attr.ecu or ctx.label.name, "out": out.path }
     return [_run_shell(ctx, out, "{xpro} extract-sysd {-i} -e {ecu} '{out}'", dict, _exclusive_label(ctx))]
 
 system_extract = rule(
@@ -200,7 +200,7 @@ system_extract = rule(
 def _merged_extract_impl(ctx):
     xpro = _cfg6(ctx).xpro
     out = ctx.actions.declare_file(ctx.label.name + ".arxml")
-    dict = { "xpro": xpro, "-i": ctx.attr.src, "out": out.path }
+    dict = { "xpro": xpro, "-i": ctx.attr.srcs, "out": out.path }
     return [_run_shell(ctx, out, "{xpro} merge {-i} '{out}'", dict, _exclusive_label(ctx))]
 
 merged_extract = rule(
@@ -327,13 +327,13 @@ arxml_patch = macro(
     implementation = _arxml_patch_impl
 )
 
-def _extract_evs_impl(name, pai, short_name_path, **kwargs):
+def _extract_evs_impl(name, short_name_path, **kwargs):
     arxml_patch_name = name + "_arxml_patch"
     arxml_patch(
         name = arxml_patch_name,
         srcs = [Label("EvsExtractor.java")],
         call = 'EvsExtractor.run("{}")'.format(short_name_path),
-        deps = [pai],
+        deps = ["@dvcfg6//:pai_neverlink"],
     )
     script_patched_arxml(
         name = name,
@@ -341,23 +341,21 @@ def _extract_evs_impl(name, pai, short_name_path, **kwargs):
         **kwargs
     )
 
-_PATCHER_MACRO_ATTRS = {
-   "srcs": _SCRIPT_PATCHED_ARXML_ATTRS["srcs"],
-   "pai": attr.label(mandatory = True, configurable = False),
-}
-
 extract_evs = macro(
     doc = "Internal macro for extracting a single EvaluatedVariantSet from an .arxml file containing multiple EvaluatedVariantSets.",
-    attrs = dict(_PATCHER_MACRO_ATTRS, short_name_path = attr.string(doc = "The short name path of the EvaluatedVariantSet to extract.", mandatory = True, configurable = False)),
+    attrs = {
+        "srcs": _SCRIPT_PATCHED_ARXML_ATTRS["srcs"],
+        "short_name_path": attr.string(doc = "The short name path of the EvaluatedVariantSet to extract.", mandatory = True, configurable = False)
+    },
     implementation = _extract_evs_impl
 )
 
-def _merged_arxml_impl(name, pai, **kwargs):
+def _merged_arxml_impl(name, **kwargs):
     arxml_patch_name = name + "_no_patch"
     arxml_patch(
         name = arxml_patch_name,
         call = "// JUST MERGE - NO PATCH",
-        deps = [pai],
+        deps = ["@dvcfg6//:pai_neverlink"],
     )
     script_patched_arxml(
         name = name,
@@ -367,7 +365,7 @@ def _merged_arxml_impl(name, pai, **kwargs):
 
 merged_arxml = macro(
     doc = "Internal macro for merging .arxml files.",
-    attrs = _PATCHER_MACRO_ATTRS,
+    attrs = { "srcs": _SCRIPT_PATCHED_ARXML_ATTRS["srcs"] },
     implementation = _merged_arxml_impl
 )
 

@@ -4,7 +4,7 @@ def _dvarjson_convert(ctx, type):
         outputs = [out],
         inputs = [ctx.file.json],
         command = '"{cli}" {type} convert -i "{json}" -o "{arxml}" -r'.format(
-            cli = ctx.toolchains[":toolchain_type"].dvarjson.cli,
+            cli = ctx.toolchains["@dvarjson//:toolchain_type"].dvarjson.cli,
             type = type,
             json = ctx.file.json.path,
             arxml = out.path
@@ -22,7 +22,7 @@ evs = rule(
         "json": attr.label(doc = "The EVS .json file.", allow_single_file = [".json"], mandatory = True)
     },
     implementation = _evs_impl,
-    toolchains = [":toolchain_type"]
+    toolchains = ["@dvarjson//:toolchain_type"]
 )
 
 def _ddm_json_impl(ctx):
