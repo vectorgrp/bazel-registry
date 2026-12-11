@@ -1,8 +1,8 @@
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("//:build/rules.bzl", "build_all_modules", "build_module")
 
-sh_binary(
-    name = "build_all_modules",
-    srcs = ["//build:build_all_modules_script"],
-    use_bash_launcher = True,
-    args = ["--verbose_failures"]
-)
+build_module(name = "dvarjson", version = "1.2.0")
+build_module(name = "dvcfg6", version = "6.5.0")
+build_module(name = "rules_cfg6", version = "4.0.4")
+build_module(name = "rules_dvarjson", version = "1.1.0")
+
+build_all_modules(name = "build_all_modules")
