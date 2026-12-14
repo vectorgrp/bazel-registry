@@ -43,19 +43,26 @@ def _extra_deb_package(repository_ctx, extracted_deb_path):
         repository_ctx.rename(dir_entry, dir_entry.basename)
     repository_ctx.delete(extracted_data_path)
 
+def _pai_version(repository_ctx, libs_dir):
+    versions = []
+    for path in repository_ctx.path(libs_dir).readdir():
+        name = path.basename
+        if not (name.startswith("automation-interface-") and name.endswith(".jar")):
+            continue
+        version = name[len("automation-interface-"):-len(".jar")]
+        if "-" in version:   # skip -sources, -beta, -stable, ...
+            continue
+        versions.append(version)
+    if len(versions) != 1:
+        fail("Expected exactly one automation-interface-<version>.jar in {}, found: {}".format(libs_dir, sorted(versions)))
+    return versions[0]
+
 # todo: replace macro construct with own rule driving single jar / manifest generation binding to toolchain
 def _add_pai_macro_def(repository_ctx, base_path = None):
     libs_dir = "dvcfgpai/libs"
     if base_path:
         libs_dir = "{}/{}".format(base_path, libs_dir)
-    version = None
-    for path in repository_ctx.path(libs_dir).readdir():
-        basename = path.basename
-        version = basename.removeprefix("automation-interface-").removesuffix(".jar")
-        if version != basename:
-            break
-    if not version:
-        fail("Failed to read PAI version from jars in {}.".format(libs_dir))
+    version = _pai_version(repository_ctx, libs_dir)
     repository_ctx.file("defs.bzl", '''
 def _call_with_pai_version(function, **kwargs):
     function(
@@ -153,6 +160,7 @@ java_import(
     neverlink = True,
 )
     """.format(toolchain_attrs_str))
+    repository_ctx.repo_metadata(reproducible = True)
 
 cfg6_package = repository_rule(
     doc = "Repository Rule for loading a DaVinci Configurator Classic Version 6 package",
@@ -203,6 +211,7 @@ java_plugin(
 """.format(json.encode(eac_annotation_proc_select))
 
     repository_ctx.file("BUILD.bazel", build_file_contents)
+    repository_ctx.repo_metadata(reproducible = True)
 
 cfg6_remote_toolchain_hub = repository_rule(
     doc = "Repository Rule for creating a toolchain definition for a given DaVinci Configurator Classic Version pointing to the respective execution specific platform repos",
