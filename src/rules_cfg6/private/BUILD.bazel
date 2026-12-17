@@ -1,4 +1,4 @@
 exports_files(
     glob(["*.bzl"]),
-    visibility = ["//..."],
+    visibility = ["//:__subpackages__"],
 )

@@ -5,56 +5,6 @@ load("//private:project_provider.bzl", "Cfg6ProjectInfo", "UPSTREAM_ATTR", "get_
 load("//toolchain:defs.bzl", "TOOLCHAIN_TYPE")
 load(":remote_caching.bzl", "RemoteCacheInfo")
 
-_PROJECT_GENERATE_LAUNCHER_SCRIPT = """
-set -eo pipefail
-
-dvcfg_exe="$(realpath $1)"
-project_dir="$2"
-bsw_pkg_dir="$3"
-command="$4"
-output_dir="$5"
-shift 5
-
-tmp_dir=$(mktemp -d || mktemp -d -t bazel-tmp)
-# Copy project and on Linux sip to writable location in tmp_dir
-tmp_project_dir="$tmp_dir/project/deep/ly/nest/ed"
-mkdir -p "$tmp_project_dir"
-cp -LRTf "$project_dir/" "$tmp_project_dir"
-chmod -R +w "$tmp_project_dir"
-
-if [ `uname` == "Linux" ]; then
-    tmp_bsw_pkg_dir="$tmp_dir/sip"
-    cp -LRTf "$bsw_pkg_dir/" "$tmp_bsw_pkg_dir"
-else
-    # Windows
-    tmp_bsw_pkg_dir="$bsw_pkg_dir"
-    export OS=Windows # Required for tresos
-fi
-
-if [[ ! -z "$DVCFG_CACHE_CONFIG_LOCATION" ]]; then
-    # copy to tmp location as cfg6 is not able to dereference symlinks
-    cp -LRTf "$DVCFG_CACHE_CONFIG_LOCATION" "$tmp_dir/cache"
-    export DVCFG_CACHE_CONFIG_LOCATION="$tmp_dir/cache"
-fi
-
-# Create fake home/appdata directory
-fakehome="$tmp_dir/fakehome"
-mkdir "$fakehome"
-export USER=nobody
-export HOME="$fakehome"
-export LOCALAPPDATA="$fakehome"
-export APPDATA="$fakehome"
-export DVCFG_JVM_ARGS="-Duser.home=$fakehome $EXTRA_JVM_ARGS"
-export JAVA_OPTS="-Duser.home=$fakehome $EXTRA_JVM_ARGS"
-
-trap "\\"$dvcfg_exe\\" stop -p \\"$tmp_project_dir\\" --force; rm -rf \\"$tmp_dir\\" || true" EXIT
-"$dvcfg_exe" $command -p "$tmp_project_dir" -b "$tmp_bsw_pkg_dir" -o "$output_dir" --no-save $@
-
-# Redact generation date
-find "$output_dir" -type f \\( -name "*.c" -o -name "*.h" -o -name "*.lsl" \\) -exec \\
-    sed -i -e "s/*\\s*Generation Time:.*/*   Generation Time: REDACTED/" -e "s/**  DATE, TIME\\s*:.*/**  DATE, TIME: REDACTED/" {} \\;
-"""
-
 def cfg6_generation_rule(command_builder, attrs = {}, **kwargs):
     def _impl(ctx):
         # Generation involves two actions:
@@ -71,8 +21,13 @@ def cfg6_generation_rule(command_builder, attrs = {}, **kwargs):
         bsw_pkg_root_dir = get_bsw_pkg_root(project_in)
 
         command = command_builder(ctx)
-        env = {"HOME": "/tmp"} # required for windows, else git-bash hangs during startup
-        args = ctx.actions.args().add(toolchain.cli_exe).add(project_in_root_dir).add(bsw_pkg_root_dir).add(command.command).add(intermediate_output_dir.path)
+        env = {
+            "CFG6_DVCFG_EXE": toolchain.cli_exe.path,
+            "CFG6_PROJECT_DIR": project_in_root_dir,
+            "CFG6_BSW_PKG_DIR": bsw_pkg_root_dir,
+            "CFG6_COMMAND": command.command,
+            "CFG6_OUTPUT_DIR": intermediate_output_dir.path,
+        }
 
         inputs = [project_in.project_files, project_in.bsw_pkg_files]
         if toolchain.files:
@@ -87,9 +42,9 @@ def cfg6_generation_rule(command_builder, attrs = {}, **kwargs):
         if ctx.attr._extra_jvm_args:
             env["EXTRA_JVM_ARGS"] = ctx.attr._extra_jvm_args[BuildSettingInfo].value
 
-        ctx.actions.run_shell(
-            command = _PROJECT_GENERATE_LAUNCHER_SCRIPT,
-            arguments = [args, command.args],
+        ctx.actions.run(
+            executable = ctx.executable._generate_script,
+            arguments = [command.args],
             env = env,
             inputs = depset(transitive = inputs),
             outputs = [intermediate_output_dir],
@@ -104,10 +59,9 @@ def cfg6_generation_rule(command_builder, attrs = {}, **kwargs):
             for output_file in output_files:
                 if not output_file.path.startswith(output_dir_path):
                     fail("{} not in expected directory {}".format(output_file, output_dir_path))
-            ctx.actions.run_shell(
-                command = 'cp -TR "$1/" "$2" || true',
+            ctx.actions.run(
+                executable = ctx.executable._copy_script,
                 arguments = [ctx.actions.args().add(intermediate_output_dir.path).add(output_dir_path)],
-                env =  {"HOME": "/tmp"}, # required for windows, else git-bash hangs during startup
                 inputs = [intermediate_output_dir],
                 outputs = output_files,
             )
@@ -124,6 +78,8 @@ def cfg6_generation_rule(command_builder, attrs = {}, **kwargs):
             output_files = attr.output_list(mandatory = False),
             _remote_cache = attr.label(providers = [RemoteCacheInfo], default = Label("//:remote_cache")),
             _extra_jvm_args = attr.label(providers = [BuildSettingInfo], default = Label("//:extra_jvm_args")),
+            _generate_script = attr.label(default = Label("//private/wrappers:generate"), allow_single_file = True, executable = True, cfg = "exec"),
+            _copy_script = attr.label(default = Label("//private/wrappers:copy"), allow_single_file = True, executable = True, cfg = "exec"),
             **attrs
         ),
         toolchains = [TOOLCHAIN_TYPE],

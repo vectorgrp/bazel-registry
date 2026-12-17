@@ -1,0 +1,18 @@
+# Launcher scripts for the generation actions, resolved for the exec platform.
+alias(
+    name = "generate",
+    actual = select({
+        "@platforms//os:windows": "generate.cmd",
+        "//conditions:default": "generate.sh",
+    }),
+    visibility = ["//:__subpackages__"],
+)
+
+alias(
+    name = "copy",
+    actual = select({
+        "@platforms//os:windows": "copy.cmd",
+        "//conditions:default": "copy.sh",
+    }),
+    visibility = ["//:__subpackages__"],
+)
