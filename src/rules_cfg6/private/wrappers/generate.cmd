@@ -79,6 +79,8 @@ goto :cleanup
 rem copy_tree <src> <dst>: copies the contents of src into dst (created if
 rem missing), dereferencing links and clearing the read-only attribute.
 :copy_tree
-robocopy "%~f1" "%~f2" /E /A-:R /R:0 /W:0 /NFL /NDL /NJH /NJS /NP >nul
+for %%I in ("%~1\.") do set "ct_src=%%~fI"
+for %%I in ("%~2\.") do set "ct_dst=%%~fI"
+robocopy "%ct_src%" "%ct_dst%" /E /IS /IT /A-:R /R:0 /W:0 /NFL /NDL /NJH /NJS /NP >nul
 if errorlevel 8 exit /b 1
 exit /b 0
