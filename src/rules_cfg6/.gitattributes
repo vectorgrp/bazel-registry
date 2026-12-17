@@ -1,1 +1,3 @@
+# Launcher scripts may run on a different OS than the checkout (e.g. Windows host, Linux RBE).
+*.sh text eol=lf
 *.cmd -text
