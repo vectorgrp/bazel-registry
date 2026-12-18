@@ -1,3 +1,4 @@
 module(name = "rules_dvarjson")
 
-bazel_dep(name = "rules_cfg6", version = "4.0.3")
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
+bazel_dep(name = "dvarjson", version = "1.2.0")

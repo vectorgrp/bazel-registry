@@ -1,50 +1,14 @@
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
 load("@rules_pkg//pkg/private/zip:zip.bzl", "pkg_zip")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@stardoc//stardoc:stardoc.bzl", "stardoc")
 
 _STARDOC_HEADER = "<!-- Generated with Stardoc: http://skydoc.bazel.build -->"
-
-def module_build_props(version):
-    name = native.package_name()
-    name = name[name.rindex("/") + 1:]
-    return (
-        name,
-        version,
-        {
-            _STARDOC_HEADER: """{header}
-
-# {name} v{version}
-
-```starlark
-bazep_dep(name = "{name}", version = "{version}")
-```""".format(header = _STARDOC_HEADER, name = name, version = version)
-        }
-    )
-
-def _append_files_impl(srcs, out, **kwargs):
-    native.genrule(
-        srcs = srcs,
-        outs = [out],
-        cmd = 'cat "$(location {})" > "$@"'.format(
-            ')" "$(location '.join([str(src) for src in srcs])
-        ),
-        **kwargs
-    )
-
-append_files = macro(
-    attrs = {
-        "srcs": attr.label_list(allow_files = True, mandatory = True, allow_empty = False, configurable = False),
-        "out": attr.string(mandatory = True, configurable = False)
-    },
-    implementation = _append_files_impl
-)
 
 def _expand_target(ctx, target):
     return "$(rlocation {})".format(ctx.expand_location("$(rlocationpath {})".format(target.label), [target]))
 
 def _build_module_script_impl(ctx):
-    name = ctx.label.package
-    name = name[name.rindex("/") + 1:]
     out = ctx.actions.declare_file(ctx.label.name + ".sh")
     ctx.actions.write(
         output = out,
@@ -55,7 +19,7 @@ if [ ! -d "{folder}" ]; then
   cp "{module_bazel}" "{source_json}" "{readme}" "{folder}"
 fi
 """.format(
-            folder = "$BUILD_WORKSPACE_DIRECTORY/modules/" + name + "/" + ctx.attr.version,
+            folder = "$BUILD_WORKSPACE_DIRECTORY/modules/" + ctx.attr.module_name + "/" + ctx.attr.version,
             module_bazel = _expand_target(ctx, ctx.attr.module_bazel),
             source_json = _expand_target(ctx, ctx.attr.source_json),
             readme = _expand_target(ctx, ctx.attr.readme)
@@ -68,31 +32,52 @@ build_module_script = rule(
         "module_bazel": attr.label(allow_single_file = ["MODULE.bazel"], mandatory = True),
         "source_json": attr.label(allow_single_file = ["source.json"], mandatory = True),
         "readme": attr.label(allow_single_file = ["README.md"], mandatory = True),
+        "module_name": attr.string(mandatory = True),
         "version": attr.string(mandatory = True)
     },
     implementation = _build_module_script_impl
 )
 
-def _build_module_impl(name, version, readme, **kwargs):
-    if not native.package_name().endswith("/" + name):
-        fail("The module name does not match the name of the package it is defined in.")
-    zip_name = "{}-{}.zip".format(name, version)
-    module_bazel_label = Label("//src/{}:MODULE.bazel".format(name))
+def _build_module_impl(name, version, **kwargs):
+    stardoc_name = name + "_stardoc"
+    stardoc(
+        name = stardoc_name,
+        input = "@{}//:defs.bzl".format(name),
+        out = name + "/stardoc.md",
+        deps = ["@{}//:rules".format(name)]
+    )
+    readme_name = name + "_readme"
+    expand_template(
+        name = readme_name,
+        template = stardoc_name,
+        out = name + "/README.md",
+        substitutions = {
+            _STARDOC_HEADER: """{header}
+
+# {name} v{version}
+
+```starlark
+bazep_dep(name = "{name}", version = "{version}")
+```""".format(header = _STARDOC_HEADER, name = name, version = version)
+        }
+    )
+    module_bazel_label = Label("@{}//:MODULE.bazel".format(name))
     module_bazel_name = name + "_module_bazel"
     expand_template(
         name = module_bazel_name,
         template = module_bazel_label,
-        out = "MODULE.bazel",
+        out = name + "/MODULE.bazel",
         substitutions = { 'module(name = "' + name: 'module(name = "{}", version = "{}'.format(name, version) }
     )
     build_bazel_name = name + "_build_bazel"
     expand_template(
         name = build_bazel_name,
         template = module_bazel_label.same_package_label("BUILD.bazel"),
-        out = "generated/BUILD.bazel",
+        out = name + "/BUILD.bazel",
         substitutions = { '\nfilegroup(name = "srcs", srcs = glob(include = ["**"], exclude = ["BUILD.bazel"]))': '' }
     )
     pkg_zip_name = name + "_pkg_zip"
+    zip_name = name + "/{}-{}.zip".format(name, version)
     pkg_zip(
         name = pkg_zip_name,
         srcs = [module_bazel_label.same_package_label("srcs"), build_bazel_name],
@@ -102,18 +87,20 @@ def _build_module_impl(name, version, readme, **kwargs):
     native.genrule(
         name = source_json_name,
         srcs = [pkg_zip_name],
-        outs = ["source.json"],
+        outs = [name + "/source.json"],
         cmd = """
 release_tag=$$(curl -s https://api.github.com/repos/vectorgrp/bazel-registry/tags | grep '"name":' | head -1 | sed 's/.*": "\\([^"]*\\)",/\\1/')
 sha256=$$(openssl dgst -sha256 -binary "$<" | openssl base64 -A)
 printf '{"url":"https://github.com/vectorgrp/bazel-regristry/releases/download/%s/""" + zip_name + '","integrity":"sha256-%s"}\' $$release_tag $$sha256 > "$@"',
+        tags = ["no-ide"]
     )
     build_module_script_name = name + "_build_module"
     build_module_script(
         name = build_module_script_name,
         module_bazel = module_bazel_name,
         source_json = source_json_name,
-        readme = readme,
+        readme = readme_name,
+        module_name = name,
         version = version,
         tags = ["no-ide"]
     )
@@ -125,10 +112,7 @@ printf '{"url":"https://github.com/vectorgrp/bazel-regristry/releases/download/%
     )
 
 build_module = macro(
-    attrs = {
-        "version": attr.string(mandatory = True, configurable = False),
-        "readme": attr.label(allow_single_file = ["README.md"], mandatory = True)
-    },
+    attrs = { "version": attr.string(doc = "The version to release the module as.", mandatory = True, configurable = False) },
     implementation = _build_module_impl
 )
 
@@ -137,13 +121,34 @@ def _build_all_modules_script_impl(ctx):
     ctx.actions.write(
         output = out,
         is_executable = True,
-        content = "\n".join([_expand_target(ctx, t) for t in ctx.attr.modules])
+        content = """set -eo pipefail
+cd "$BUILD_WORKSPACE_DIRECTORY"
+bazel mod graph --depth=2 | sed -e 's/[[:space:]]*$//' -e '/^$/d' > build/dependencies.txt
+if ! git diff --exit-code -- build/dependencies.txt; then
+    echo "ERROR: The module graph changed. Review build/dependencies.txt and commit it, then run again." >&2
+    exit 1
+fi
+""" + "".join(['source "{}"\n'.format(_expand_target(ctx, s)) for s in ctx.attr.scripts])
     )
-    return [DefaultInfo(executable = out, runfiles = ctx.runfiles(files = ctx.files.modules).merge_all([m[DefaultInfo].default_runfiles for m in ctx.attr.modules]))]
+    return [DefaultInfo(
+        executable = out,
+        runfiles = ctx.runfiles(files = ctx.files.scripts).merge_all([s[DefaultInfo].default_runfiles for s in ctx.attr.scripts])
+    )]
 
 build_all_modules_script = rule(
-    attrs = {
-        "modules": attr.label_list()
-    },
+    attrs = { "scripts": attr.label_list(doc = "The build_module_script targets to call.", providers = [DefaultInfo]) },
     implementation = _build_all_modules_script_impl
 )
+
+def build_all_modules(name):
+    script_name = name + "_script"
+    build_all_modules_script(
+        name = script_name,
+        scripts = [k for k, v in native.existing_rules().items() if v["kind"] == "build_module_script"],
+        tags = ["no-ide"]
+    )
+    sh_binary(
+        name = name,
+        srcs = [script_name],
+        use_bash_launcher = True
+    )

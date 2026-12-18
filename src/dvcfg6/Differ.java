@@ -40,10 +40,13 @@ public class Differ implements IScriptFactory, IScriptTaskCode<IProjectScriptExe
 
     private IScriptTaskUserDefinedArgument<String> theirsDvjson;
 
+    private IScriptTaskUserDefinedArgument<String> jsonl;
+
     @Override
     public void createScript(IScriptCreationApi creationApi) {
         creationApi.scriptTask("diff", DV_PROJECT, b -> {
             theirsDvjson = b.newUserDefinedArgument("t", String.class, "Project folder relative path to theirs' .dvjson file.");
+            jsonl = b.newUserDefinedArgument("o", String.class, "Project folder relative path to JSONL output file.");
             b.code(this);
         });
     }
@@ -51,16 +54,14 @@ public class Differ implements IScriptFactory, IScriptTaskCode<IProjectScriptExe
     @Override
     public Object execute(IProjectScriptExecutionContext ctx, List<Object> arguments) {
         final var projectFolder = ctx.getPaths().getProjectFolder();
-        final var arg = theirsDvjson.getValue();
-        final var i = arg.indexOf(".dvjson") + 7;
         return ctx.getInstance(IProjectHandlingApi.class)
                 .parameterizeProjectLoad(open -> {
-                    open.projectFile(projectFolder.resolve(arg.substring(0, i)));
+                    open.projectFile(projectFolder.resolve(theirsDvjson.getValue()));
                     open.loadGenerators(false);
                     open.enableValidation(false);
                 }).openProject(theirs -> {
                     final var theirModules = getModules(theirs.getInstance(IEcucModelAccess.class)).stream().collect(byName());
-                    final var jsonlFile = projectFolder.resolve(arg.substring(i));
+                    final var jsonlFile = projectFolder.resolve(jsonl.getValue());
                     try {
                         Files.createDirectories(jsonlFile.getParent());
                         try (var out = Files.newBufferedWriter(jsonlFile)) {
