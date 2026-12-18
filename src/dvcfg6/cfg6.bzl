@@ -36,47 +36,19 @@ def _host_is_windows(repository_ctx):
 
 def _cfg6_repo_files(repository_ctx, is_windows_distribution):
     ext = ".exe" if is_windows_distribution else ""
-    if is_windows_distribution == _host_is_windows(repository_ctx):
-        _initialize_installation(repository_ctx, ext)
+    if is_windows_distribution and _host_is_windows(repository_ctx):
+        _check_bash(repository_ctx, repository_ctx.path("_/dvcfg" + ext))
     repository_ctx.template("BUILD.bazel", Label("cfg6_BUILD_template.bzl"), substitutions = { ".exe": ext })
 
-def _initialize_installation(repository_ctx, ext):
-    java = "_/java-win/bin/java.exe" if ext else "_/java-linux/bin/java"
-    cli = repository_ctx.path("_/dvcfg" + ext)
-    if ext:
-        ret = repository_ctx.execute([cli, "initialize-installation"])
-        if ret.return_code != 0:
-            fail("dvcfg initialize-installation failed:\n" + ret.stdout + ret.stderr)
-        ret = repository_ctx.execute([get_bash(repository_ctx), "-c", str(cli) + ' -v'])
-        if ret.return_code != 0:
-            fail("""
+def _check_bash(repository_ctx, cli):
+    ret = repository_ctx.execute([get_bash(repository_ctx), "-c", str(cli) + ' -v'])
+    if ret.return_code != 0:
+        fail("""
 ERROR: Failed to call DaVinci Configurator Classic Version 6 using '{}'.
 Please configure a bash capable of windows-style paths in BAZEL_SH repo-env variable.
 E.g. in .bazelrc: common:windows --repo_env=BAZEL_SH='<path>'
 
 """.format(get_bash(repository_ctx)) + ret.stdout + ret.stderr)
-    else:
-        _retry(
-            lambda: repository_ctx.execute([java, "-XX:+UseCompactObjectHeaders", "-Xshare:dump"]),
-            "CDS archive creation",
-            10,
-            lambda: repository_ctx.path("_/java-linux/lib/server/classes_coh.jsa").exists,
-            True
-        )
-        _retry(
-            lambda: repository_ctx.execute([cli, "initialize-installation"]),
-            "dvcfg initialize-installation",
-            10,
-            lambda: repository_ctx.execute(["test", "-s", "./_/dvcfg.aot"]).return_code == 0
-        )
-
-def _retry(call, description, retries, done, tolerate_failure = False):
-    for _ in range(retries):
-        ret = call()
-        if ret.return_code == 0 and done():
-            return
-    if not tolerate_failure:
-        fail("{} failed:\n{}{}".format(description, ret.stdout, ret.stderr))
 
 def _cfg6_archive_impl(repository_ctx):
     is_windows_distribution = repository_ctx.attr.url.endswith(".nupkg")
